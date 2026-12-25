@@ -329,6 +329,18 @@ namespace Coflnet.Sky.Flipper
                         targetPrice = (int)activeEstimate;
                     }
                 }
+                // nobody pays more for a recombobulated item than for a plain one plus the recombobulator
+                var recombPrice = gemPriceService.Prices.GetValueOrDefault("RECOMBOBULATOR_3000");
+                if (recombPrice > 0 && auction.FlatenedNBT.ContainsKey("rarity_upgrades") && Constants.DoesRecombMatter(auction.Category, auction.Tag))
+                {
+                    var plainPrice = await GetFifthLowestActiveListing(WithoutRecombobulator(auction));
+                    var recombCap = GetRecombCap(plainPrice, recombPrice, auction.Count) + additionalWorth;
+                    if (recombCap < targetPrice)
+                    {
+                        additionalProps["recombCap"] = plainPrice.ToString();
+                        targetPrice = (int)recombCap;
+                    }
+                }
             }
             var lowPrices = new LowPricedAuction()
             {
@@ -347,6 +359,26 @@ namespace Coflnet.Sky.Flipper
             await SaveHitOnFlip(referenceElement, auction, recomendedBuyUnder);
 
             return null; // deactivated old flipper
+        }
+
+        /// <summary>
+        /// Copy of a recombobulated auction as it was before the recombobulator, to find plain listings of the same item
+        /// </summary>
+        internal static SaveAuction WithoutRecombobulator(SaveAuction auction)
+        {
+            return new SaveAuction(auction)
+            {
+                Tier = auction.Tier == Tier.MYTHIC ? Tier.LEGENDARY : auction.Tier - 1,
+                FlatenedNBT = auction.FlatenedNBT.Where(n => n.Key != "rarity_upgrades").ToDictionary(n => n.Key, n => n.Value)
+            };
+        }
+
+        /// <summary>
+        /// Same 10% margin on the recombobulator as the craft cost cap of the sniper, null without a plain price
+        /// </summary>
+        internal static double? GetRecombCap(long? plainPrice, int recombPrice, int count)
+        {
+            return (plainPrice + recombPrice * 1.1) * count;
         }
 
         public async Task<long> GetWeightedMedian(SaveAuction auction, List<SaveAuction> relevantAuctions)

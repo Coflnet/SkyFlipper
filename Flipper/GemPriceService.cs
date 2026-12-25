@@ -52,28 +52,28 @@ namespace Coflnet.Sky.Commands.Shared
                 {
                     foreach (var type in types)
                     {
-                        var itemId = $"{perfection}_{type}_GEM";
-                        var route = $"/api/item/price/{itemId}/current";
-                        try
-                        {
-                            var result = await commandsClient.ExecuteAsync(new RestSharp.RestRequest(route));
-                            if (result.StatusCode != System.Net.HttpStatusCode.OK)
-                                throw new Exception("Response has the status " + result.StatusCode);
-                            var profit = JsonConvert.DeserializeObject<CurrentPrice>(result.Content).sell;
-                            if (perfection == "PERFECT")
-                                profit -= 500_000;
-                            else
-                                profit -= 100_000;
-                            Prices[itemId] = (int)profit;
-                        }
-                        catch (Exception e)
-                        {
-                            dev.Logger.Instance.Error(e, "retrieving gem price at " + route);
-                        }
+                        await LoadPrice($"{perfection}_{type}_GEM", perfection == "PERFECT" ? 500_000 : 100_000);
                     }
                 }
+                await LoadPrice("RECOMBOBULATOR_3000", 0);
                 logger.LogInformation("Loaded gemstone prices");
                 await Task.Delay(TimeSpan.FromMinutes(10),stoppingToken);
+            }
+        }
+
+        private async Task LoadPrice(string itemId, int removalCost)
+        {
+            var route = $"/api/item/price/{itemId}/current";
+            try
+            {
+                var result = await commandsClient.ExecuteAsync(new RestSharp.RestRequest(route));
+                if (result.StatusCode != System.Net.HttpStatusCode.OK)
+                    throw new Exception("Response has the status " + result.StatusCode);
+                Prices[itemId] = (int)(JsonConvert.DeserializeObject<CurrentPrice>(result.Content).sell - removalCost);
+            }
+            catch (Exception e)
+            {
+                dev.Logger.Instance.Error(e, "retrieving price at " + route);
             }
         }
 
