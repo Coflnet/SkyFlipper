@@ -34,6 +34,45 @@ namespace Coflnet.Sky.Flipper
         }
 
         [Test]
+        public void InfiniteQuiverIsNotRelevant()
+        {
+            var relevant = FlipperEngine.ExtractRelevantEnchants(new SaveAuction()
+            {
+                Enchantments = new() { new(Enchantment.EnchantmentType.infinite_quiver, 10) }
+            });
+            Assert.That(relevant, Is.Empty);
+        }
+
+        [TestCase(Enchantment.EnchantmentType.cubism, 6)]
+        [TestCase(Enchantment.EnchantmentType.cleave, 4)]
+        public void InfiniteQuiverDoesNotExcludeReferences(Enchantment.EnchantmentType type, byte level)
+        {
+            SaveAuction Create(string uuid, params Enchantment[] extra) => new()
+            {
+                Uuid = uuid,
+                Enchantments = extra.Prepend(new(type, level)).ToList()
+            };
+            var target = Create("target", new Enchantment(Enchantment.EnchantmentType.infinite_quiver, 10));
+            var references = new[]
+            {
+                Create("quiver10", new Enchantment(Enchantment.EnchantmentType.infinite_quiver, 10)),
+                Create("quiver5", new Enchantment(Enchantment.EnchantmentType.infinite_quiver, 5)),
+                Create("noQuiver"),
+                Create("smite7", new Enchantment(Enchantment.EnchantmentType.smite, 7))
+            };
+
+            var result = FlipperEngine.AddEnchantmentSubselect(
+                target,
+                FlipperEngine.ExtractRelevantEnchants(target),
+                references.AsQueryable(),
+                0,
+                Enchantment.EnchantmentType.unknown,
+                new FindTracking());
+
+            CollectionAssert.AreEquivalent(new[] { "quiver10", "quiver5", "noQuiver" }, result.Select(a => a.Uuid).ToList());
+        }
+
+        [Test]
         public void TestAddEnchantmentSubselectAbore()
         {
             var newAuction = new SaveAuction()

@@ -1005,7 +1005,9 @@ namespace Coflnet.Sky.Flipper
 
         public static IQueryable<SaveAuction> AddEnchantmentSubselect(SaveAuction auction, List<Enchantment> highLvlEnchantList, IQueryable<SaveAuction> select, byte ultiLevel, Enchantment.EnchantmentType ultiType, FindTracking track, bool reduced = false)
         {
-            var relevant = RelevantEnchants.Select(r => r.Key).ToList();
+            var relevant = RelevantEnchants.Where(r => r.Value <= 10).Select(r => r.Key).ToList();
+            // a required level above 10 marks enchantments that never matter
+            var ignored = RelevantEnchants.Where(r => r.Value > 10).Select(r => r.Key).ToList();
             if (highLvlEnchantList.Count > 0)
             {
                 var matchingCount = highLvlEnchantList.Count;
@@ -1026,7 +1028,7 @@ namespace Coflnet.Sky.Flipper
                 var minLvl9 = GetMinLvl(highLvlEnchantList, 9);
                 var minLvl10 = GetMinLvl(highLvlEnchantList, 10);
 
-                var missingTypes = RelevantEnchants.Where(e => !highLvlHash.Contains(e.Key)).Select(e => e.Key).ToList();
+                var missingTypes = relevant.Where(e => !highLvlHash.Contains(e)).ToList();
 
                 track.Tag("enchSel", "highLvl " + string.Join(',', highLevel));
 
@@ -1062,7 +1064,7 @@ namespace Coflnet.Sky.Flipper
             }
             // make sure we exclude special enchants to get a reasonable price
             else if (auction.Enchantments.Any())
-                select = select.Where(a => !a.Enchantments.Where(e => relevant.Contains(e.Type) || e.Level > 5).Any());
+                select = select.Where(a => !a.Enchantments.Where(e => relevant.Contains(e.Type) || e.Level > 5 && !ignored.Contains(e.Type)).Any());
             else
                 select = select.Where(a => !a.Enchantments.Any());
             return select;
