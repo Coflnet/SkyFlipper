@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <PackageReference Include="RateLimiter" Version="2.2.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Coflnet.Sky.PlayerName.Client" Version="0.2.3" />
   </ItemGroup>
 
