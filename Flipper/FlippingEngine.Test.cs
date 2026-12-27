@@ -209,6 +209,56 @@ namespace Coflnet.Sky.Flipper
                 Is.True);
         }
 
+        [Test]
+        public void RecombobulatedItemIsCappedByPlainListings()
+        {
+            var nbt = new NbtMock();
+            var engine = new FlipperEngine(null, null, null, null, null, null, null, nbt, new ItemDetails(null));
+            var target = new SaveAuction
+            {
+                Tag = "ACCRETION_ARTIFACT",
+                ItemName = "Accretion Artifact",
+                Tier = Tier.EPIC,
+                Count = 1,
+                Enchantments = new(),
+                FlatenedNBT = new() { { "rarity_upgrades", "1" } }
+            };
+            var references = new List<SaveAuction>
+            {
+                new() { Uuid = "plain", ItemName = target.ItemName, Tier = Tier.RARE, Enchantments = new(), NBTLookup = [] },
+                new()
+                {
+                    Uuid = "recombobulated",
+                    ItemName = target.ItemName,
+                    Tier = Tier.EPIC,
+                    Enchantments = new(),
+                    NBTLookup = [new NBTLookup { KeyId = nbt.GetKeyId("rarity_upgrades"), Value = 1 }]
+                }
+            }.AsQueryable();
+            string Select(SaveAuction auction) => engine.GetSelect(auction, references, auction.ItemName, DateTime.UtcNow,
+                null, new(), DateTime.UtcNow, new FindTracking(), 0).Single().Uuid;
+
+            Assert.That(Select(FlipperEngine.WithoutRecombobulator(target)), Is.EqualTo("plain"));
+            // the original is sent on to other services and has to stay as is
+            Assert.That(Select(target), Is.EqualTo("recombobulated"));
+        }
+
+        [TestCase(Tier.MYTHIC, Tier.LEGENDARY)]
+        [TestCase(Tier.DIVINE, Tier.MYTHIC)]
+        [TestCase(Tier.LEGENDARY, Tier.EPIC)]
+        public void WithoutRecombobulatorReducesTier(Tier tier, Tier expected)
+        {
+            var plain = FlipperEngine.WithoutRecombobulator(new() { Tier = tier, FlatenedNBT = new() });
+            Assert.That(plain.Tier, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void RecombCapIsPlainPricePlusRecombobulator()
+        {
+            Assert.That(FlipperEngine.GetRecombCap(30_000_000, 10_000_000, 1), Is.EqualTo(41_000_000).Within(1));
+            Assert.That(FlipperEngine.GetRecombCap(null, 10_000_000, 1), Is.Null);
+        }
+
         public class NbtMock : INBT
         {
             public NBTLookup[] CreateLookup(string auctionTag, Dictionary<string, object> data, List<KeyValuePair<string, object>> flatList = null)
