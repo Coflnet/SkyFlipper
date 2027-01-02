@@ -7,8 +7,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   container-ci:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      security-events: write
     uses: Coflnet/.github/.github/workflows/container-ci.yml@main
     with:
       k8s_file: main/sky/chart/charts/sky-flipper/values.yaml
